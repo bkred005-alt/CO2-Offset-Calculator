@@ -1,0 +1,168 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Battery CO₂ Avoidance Calculator</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    h1, h2 { text-align: center; }
+    .input-box { margin-bottom: 15px; }
+    label { font-weight: bold; }
+    input { width: 100%; padding: 6px; margin-top: 5px; font-size: 16px; }
+    button { padding: 10px 20px; margin-top: 15px; cursor: pointer; font-size: 16px; }
+    .fixed-info { margin: 20px 0; font-size: 16px; }
+
+    /* Adjusted chart size so it fits inside A4 width */
+    canvas { 
+      display: block;
+      margin: 25px auto;
+      width: 700px !important;
+      height: 420px !important;
+    }
+
+    .notes { margin-top: 30px; font-size: 14px; }
+    .notes ul { margin-left: 20px; }
+
+    /* Keep chart title + graph together in PDF */
+    .chart-block {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    /* Avoid splitting important sections */
+    h2, .notes { page-break-inside: avoid; }
+  </style>
+</head>
+
+<body>
+<div id="report">
+  <h1>CO₂ Offset Calculator</h1>
+
+  <div class="input-box">
+    <label>Battery Capacity (MWh per battery)</label>
+    <input type="number" id="capacity" value="3.9">
+  </div>
+
+  <div class="fixed-info">
+    <p><strong>Battery quantities analyzed:</strong> 1, 250, 500, 750, 1000 batteries</p>
+    <p><strong>Fixed Emission Factors:</strong></p>
+    <ul>
+      <li>Brown Coal: 336.6 kg CO₂/MWh</li>
+      <li>Black Coal: 324 kg CO₂/MWh</li>
+    </ul>
+  </div>
+
+  <button onclick="calculate()">Calculate</button>
+
+  <div class="chart-block">
+    <h2>Decarbonisation vs Number of Batteries</h2>
+    <canvas id="batteryChart"></canvas>
+  </div>
+
+  <div class="chart-block">
+    <h2>Decarbonisation vs Time (Years) for 500 Batteries</h2>
+    <canvas id="timeChart"></canvas>
+  </div>
+
+  <div class="notes">
+    <h2>Notes:</h2>
+    <ul>
+        <li><strong>Formula used:</strong></li>
+        <li>CE = (C × 365 × EF × N<sub>years</sub> × N<sub>batteries</sub>) / 1000</li>
+        <li>where:<br>
+            CE = Carbon Emission (tons/year)<br>
+            C = Battery Capacity<br>
+            EF = Black/Brown coal Emission Factor<br>
+            N<sub>years</sub> = Number of years<br>
+            N<sub>batteries</sub> = Number of batteries
+        </li>
+        <li>Calculation is based on Tesla Megapack with a lifespan of 20 years.</li>
+        <li>Calculation does not account for emissions from transport, manufacturing, or battery degradation.</li>
+    </ul>
+  </div>
+</div>
+
+<button onclick="downloadPDF()">Download PDF</button>
+
+<script>
+function calculate() {
+  const capacity = Number(document.getElementById("capacity").value);
+  const brownEF = 336.6;
+  const blackEF = 324;
+  const batteryQuantities = [1, 250, 500, 750, 1000];
+  const timeYears = [5, 10, 15, 20];
+  const fixedBatteryForTime = 500;
+
+  const blackBatteryData = batteryQuantities.map(b => (capacity * 365 * blackEF / 1000) * b);
+  const brownBatteryData = batteryQuantities.map(b => (capacity * 365 * brownEF / 1000) * b);
+
+  const blackTimeData = timeYears.map(t => (capacity * 365 * blackEF / 1000) * fixedBatteryForTime * t);
+  const brownTimeData = timeYears.map(t => (capacity * 365 * brownEF / 1000) * fixedBatteryForTime * t);
+
+  if(window.batteryChartInstance) window.batteryChartInstance.destroy();
+  if(window.timeChartInstance) window.timeChartInstance.destroy();
+
+  const ctxBattery = document.getElementById("batteryChart").getContext("2d");
+  window.batteryChartInstance = new Chart(ctxBattery, {
+    type: "line",
+    data: {
+      labels: batteryQuantities,
+      datasets: [
+        { label: "Black Coal", data: blackBatteryData, borderColor: "blue", borderWidth: 2, fill: false, tension: 0.2 },
+        { label: "Brown Coal", data: brownBatteryData, borderColor: "orange", borderWidth: 2, fill: false, tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: false,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Number of Batteries", font: { size: 16 } } },
+        y: { title: { display: true, text: "Decarbonisation (tonnes/year)", font: { size: 16 } } }
+      }
+    }
+  });
+
+  const ctxTime = document.getElementById("timeChart").getContext("2d");
+  window.timeChartInstance = new Chart(ctxTime, {
+    type: "line",
+    data: {
+      labels: timeYears,
+      datasets: [
+        { label: "Black Coal", data: blackTimeData, borderColor: "blue", borderWidth: 2, fill: false, tension: 0.2 },
+        { label: "Brown Coal", data: brownTimeData, borderColor: "orange", borderWidth: 2, fill: false, tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: false,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Time (Years)", font: { size: 16 } } },
+        y: { title: { display: true, text: "Decarbonisation (tonnes)", font: { size: 16 } } }
+      }
+    }
+  });
+}
+
+function downloadPDF() {
+  const element = document.getElementById("report");
+
+  const opt = {
+    margin:       [0.4, 0.4, 0.4, 0.4],
+    filename:     'battery_co2_report.pdf',
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
+    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' },
+    pagebreak:    { mode: ['css', 'legacy'] }
+  };
+
+  setTimeout(() => {
+    html2pdf().set(opt).from(element).save();
+  }, 500);
+}
+</script>
+</body>
+</html>
