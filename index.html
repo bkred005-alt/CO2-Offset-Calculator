@@ -16,7 +16,6 @@
     button { padding: 10px 20px; margin-top: 15px; cursor: pointer; font-size: 16px; }
     .fixed-info { margin: 20px 0; font-size: 16px; }
 
-    /* Adjusted chart size so it fits inside A4 width */
     canvas { 
       display: block;
       margin: 25px auto;
@@ -27,13 +26,11 @@
     .notes { margin-top: 30px; font-size: 14px; }
     .notes ul { margin-left: 20px; }
 
-    /* Keep chart title + graph together in PDF */
-    .chart-block {
+    .chart-block, #roiResults {
       page-break-inside: avoid;
       break-inside: avoid;
     }
 
-    /* Avoid splitting important sections */
     h2, .notes { page-break-inside: avoid; }
   </style>
 </head>
@@ -56,7 +53,31 @@
     </ul>
   </div>
 
+  <h2>ROI Calculator</h2>
+
+  <div class="input-box">
+    <label>Project Cost ($)</label>
+    <input type="number" id="cost" value="1000000">
+  </div>
+
+  <div class="input-box">
+    <label>Annual Revenue — Normal Operation ($/year)</label>
+    <input type="number" id="revenueNormal" value="120000">
+  </div>
+
+  <div class="input-box">
+    <label>Annual Revenue — Optimised Operation ($/year)</label>
+    <input type="number" id="revenueOptimised" value="180000">
+  </div>
+
   <button onclick="calculate()">Calculate</button>
+
+  <div id="roiResults" class="fixed-info" style="display:none;">
+    <h2>ROI & Payback Analysis</h2>
+    <p><strong>Normal Payback Period:</strong> <span id="paybackNormal"></span> years</p>
+    <p><strong>Optimised Payback Period:</strong> <span id="paybackOptimised"></span> years</p>
+    <p><strong>ROI Improvement:</strong> <span id="roiImprovement"></span> %</p>
+  </div>
 
   <div class="chart-block">
     <h2>Decarbonisation vs Number of Batteries</h2>
@@ -80,6 +101,10 @@
             N<sub>years</sub> = Number of years<br>
             N<sub>batteries</sub> = Number of batteries
         </li>
+        <li><strong>ROI & Payback formulas:</strong></li>
+        <li>Payback<sub>Normal</sub> = Project Cost / Annual Revenue<sub>Normal</sub></li>
+        <li>Payback<sub>Optimised</sub> = Project Cost / Annual Revenue<sub>Optimised</sub></li>
+        <li>ROI Improvement (%) = (1 − Payback<sub>Optimised</sub> / Payback<sub>Normal</sub>) × 100</li>
         <li>Calculation is based on Tesla Megapack with a lifespan of 20 years.</li>
         <li>Calculation does not account for emissions from transport, manufacturing, or battery degradation.</li>
     </ul>
@@ -145,18 +170,33 @@ function calculate() {
       }
     }
   });
+
+  const cost = Number(document.getElementById("cost").value);
+  const revenueNormal = Number(document.getElementById("revenueNormal").value);
+  const revenueOptimised = Number(document.getElementById("revenueOptimised").value);
+
+  if (cost > 0 && revenueNormal > 0 && revenueOptimised > 0) {
+    const paybackNormal = cost / revenueNormal;
+    const paybackOptimised = cost / revenueOptimised;
+    const roiImprovement = (1 - paybackOptimised / paybackNormal) * 100;
+
+    document.getElementById("paybackNormal").innerText = paybackNormal.toFixed(2);
+    document.getElementById("paybackOptimised").innerText = paybackOptimised.toFixed(2);
+    document.getElementById("roiImprovement").innerText = roiImprovement.toFixed(1);
+    document.getElementById("roiResults").style.display = "block";
+  }
 }
 
 function downloadPDF() {
   const element = document.getElementById("report");
 
   const opt = {
-    margin:       [0.4, 0.4, 0.4, 0.4],
-    filename:     'battery_co2_report.pdf',
-    image:        { type: 'jpeg', quality: 0.98 },
-    html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
-    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' },
-    pagebreak:    { mode: ['css', 'legacy'] }
+    margin: [0.4, 0.4, 0.4, 0.4],
+    filename: 'battery_co2_report.pdf',
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['css', 'legacy'] }
   };
 
   setTimeout(() => {
